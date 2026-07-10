@@ -1,0 +1,29 @@
+Python 编程语言基础
+====================
+
+Python 是一种高级、解释型、通用编程语言，由 Guido van Rossum 于 1991 年首次发布。
+Python 的设计哲学强调代码的可读性和简洁性，其语法允许程序员用更少的代码表达想法。
+
+核心特性：
+1. 动态类型系统：变量不需要声明类型，在运行时自动推断
+2. 自动内存管理：通过垃圾回收机制自动管理内存
+3. 丰富的标准库：Python 自带"电池内置"（Batteries Included）的大量标准库
+4. 面向对象：支持类、继承、多态等面向对象特性
+5. 函数式编程：支持 lambda 表达式、map、filter、reduce 等函数式编程工具
+
+常用数据类型：
+- int: 整数类型，支持任意精度
+- float: 浮点数，双精度（64位）
+- str: 字符串，不可变的 Unicode 字符序列
+- list: 列表，可变的元素序列
+- tuple: 元组，不可变的元素序列
+- dict: 字典，键值对映射
+- set: 集合，无序不重复元素
+
+Python 的应用领域非常广泛：
+- Web 开发（Django、Flask、FastAPI）
+- 数据科学和机器学习（NumPy、Pandas、Scikit-learn、TensorFlow、PyTorch）
+- 自动化脚本和运维
+- 人工智能和自然语言处理
+- 游戏开发（Pygame）
+- 桌面应用（PyQt、Tkinter）

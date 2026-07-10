@@ -1,0 +1,51 @@
+大语言模型（LLM）介绍
+======================
+
+大语言模型（Large Language Model，LLM）是基于深度学习的大规模神经网络模型，
+经过海量文本数据训练，能够理解和生成人类语言。
+
+发展历程：
+- 2017年：Google 提出 Transformer 架构（"Attention Is All You Need"）
+- 2018年：OpenAI 发布 GPT-1，Google 发布 BERT
+- 2019年：OpenAI 发布 GPT-2（15亿参数）
+- 2020年：OpenAI 发布 GPT-3（1750亿参数），展示强大的少样本学习能力
+- 2022年：ChatGPT 发布，基于 GPT-3.5，通过 RLHF 实现对齐
+- 2023年：GPT-4、Claude、LLaMA 等模型涌现
+- 2024年：DeepSeek-V2、Llama 3、Qwen 2 等开源模型崛起
+- 2025年：DeepSeek-V4 系列发布，推理能力大幅提升
+
+核心技术：
+1. Transformer：自注意力（Self-Attention）机制
+   - 多头注意力（Multi-Head Attention）
+   - 位置编码（Positional Encoding）
+   - 前馈神经网络（FFN）
+
+2. 预训练 + 微调范式：
+   - 预训练：大规模无监督学习，学习语言知识
+   - 微调：在特定任务上监督学习
+   - RLHF：基于人类反馈的强化学习
+
+3. 关键技术突破：
+   - 思维链（Chain-of-Thought）：引导模型逐步推理
+   - RAG（检索增强生成）：结合外部知识库
+   - 上下文学习（In-Context Learning）：通过示例学习
+
+RAG（Retrieval-Augmented Generation，检索增强生成）：
+RAG 是一种将信息检索与文本生成相结合的框架。
+工作原理：
+1. 将外部文档切分成小块，并转换为向量（嵌入）存储
+2. 用户提问时，将问题也转为向量，在知识库中检索最相关的文档片段
+3. 将检索到的片段作为上下文，与问题一起提交给 LLM
+4. LLM 基于提供的上下文生成答案
+
+RAG 的优势：
+- 减少模型幻觉，提高回答准确性
+- 可引入实时/私域知识而无需重新训练模型
+- 支持知识溯源，回答可以引用原文
+- 成本远低于微调
+
+Prompt Engineering（提示词工程）：
+- Few-shot：在提示中提供几个示例
+- Chain-of-Thought：引导模型逐步思考
+- System Prompt：设定助手角色和行为
+- Temperature：控制输出的随机性（0-2）
