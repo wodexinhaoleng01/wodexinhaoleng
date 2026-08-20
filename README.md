@@ -6,6 +6,14 @@
 
 **https://wodexinhaoleng01.github.io/wodexinhaoleng/**
 
+## 综合知识课后作业
+
+**https://wodexinhaoleng01.github.io/wodexinhaoleng/zonghe/**
+
+- 金融 / 经济 / 财会 / 法律 / 计算机 / 管理 / 历史 / 常识 八大模块，共 616 题
+- 支持单选题与多选题作答、判分、答案解析
+- 网站文件位于 `docs/zonghe/`
+
 > 注意：仓库里的 `docs/index.html` 是源代码，GitHub 只显示代码不会渲染网页，请使用上面的网址访问。
 
 ## 功能
