@@ -191,6 +191,10 @@ DATA.parts.forEach(part=>{
 });
 const TOTAL = sections.reduce((n,s)=>n+(s.sec.items||[]).filter(i=>i.type==="question").length,0);
 
+// ---------- helpers ----------
+function esc(s){ return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function normSel(v){ return String(v||"").split("").sort().join(""); }
+
 // ---------- render sidebar ----------
 function navHTML(){
   let h = "";
@@ -211,15 +215,14 @@ function navHTML(){
   return h;
 }
 function secIdxOf(sec){ return sections.findIndex(s=>s.sec===sec); }
-function esc(s){ return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
 // ---------- stats ----------
 function qStat(q){
   const st = state[q.id];
   const answered = !!(st && st.sel);
-  const correct = answered && st.done && (st.sel||"").split("").sort().join("") === (q.answer||"").split("").sort().join("");
+  const correct = answered && st.done && normSel(st.sel) === normSel(q.answer);
   const graded = answered && !!st.done;
-  return { answered, correct, graded };
+  return { answered, correct, graded, sel: (st && st.sel) || "" };
 }
 function sectionStat(sec){
   let answered=0, correct=0;
@@ -255,9 +258,13 @@ function updateStats(){
 // ---------- render content ----------
 function qHTML(sec, q, localIdx){
   const st = qStat(q);
+  const rv = state[q.id] && state[q.id].revealed;
+  const shown = rv === true || (st.answered && rv !== false);
+  const statusText = st.graded ? (st.correct ? "✓ 回答正确" : "✗ 回答错误") : (st.answered ? "已选" : "未作答");
+  const statusCls = st.graded ? (st.correct ? "ok" : "err") : (st.answered ? "done" : "");
   let h = "";
-  h += `<div class="qcard" id="${q.id}" data-qid="${q.id}">`;
-  h += `<div class="qhead"><span class="qnum">${q.num}.</span>${q.multi?`<span class="qtype">多选题</span>`:""}<span class="qstatus">未作答</span>`;
+  h += `<div class="qcard${st.graded ? (st.correct ? " graded-correct" : " graded-wrong") : ""}" id="${q.id}" data-qid="${q.id}">`;
+  h += `<div class="qhead"><span class="qnum">${q.num}.</span>${q.multi?`<span class="qtype">多选题</span>`:""}<span class="qstatus ${statusCls}">${statusText}</span>`;
   h += `<span class="qactions">
           <button class="btn primary" data-act="check">提交本题</button>
           <button class="btn" data-act="reveal">查看答案</button>
@@ -275,8 +282,13 @@ function qHTML(sec, q, localIdx){
   h += `<div class="opts">`;
   if(q.opts && q.opts.length){
     q.opts.forEach(o=>{
-      const sel = st.answered && (st.sel||"").indexOf(o.key)>=0 ? " selected" : "";
-      h += `<label class="opt${sel}" data-k="${o.key}">`;
+      const inSel = st.answered && st.sel.indexOf(o.key)>=0;
+      const inAns = shown && q.answer.indexOf(o.key)>=0;
+      let cls = "";
+      if(inSel) cls += " selected";
+      if(inAns) cls += " revealed-correct";
+      if(st.answered && inSel && !inAns) cls += " revealed-wrong";
+      h += `<label class="opt${cls}" data-k="${o.key}">`;
       h += `<span class="key">${o.key}</span>`;
       if(o.img){
         h += `<img class="optimg${(o.text||"").length>10?" wide":""}" src="img/${o.img}" alt="选项 ${o.key}">`;
@@ -291,7 +303,9 @@ function qHTML(sec, q, localIdx){
     h += `<div class="empty-hint">本题选项为图片，请结合上方图片作答（选择 A / B / C / D）。</div>`;
   }
   h += `</div>`;
-  h += `<div class="qanswer"><div class="ansline">正确答案：${esc(q.answer)}<span class="yours"></span></div><div class="expl">${esc(q.analysis||"暂无解析")}</div></div>`;
+  const yoursHtml = st.answered ? (st.graded ? `你的选择：<b>${esc(st.sel)}</b>` : `你的选择：${esc(st.sel)}（未评分）`) : "";
+  const yoursCls = st.answered ? (st.correct ? " ok" : (st.graded ? " err" : "")) : "";
+  h += `<div class="qanswer${shown ? " show" : ""}"><div class="ansline">正确答案：${esc(q.answer)}<span class="yours${yoursCls}">${yoursHtml}</span></div><div class="expl">${esc(q.analysis||"暂无解析")}</div></div>`;
   h += `</div></div>`;
   return h;
 }
@@ -334,11 +348,7 @@ document.addEventListener("click", function(e){
       cur = k;
     }
     state[qid].sel = cur;
-    state[qid].done = false;
-    card.querySelectorAll(".opt").forEach(o=>o.classList.toggle("selected", cur.indexOf(o.dataset.k)>=0));
-    card.classList.remove("graded-correct","graded-wrong");
-    card.querySelector(".qstatus").textContent = "已选";
-    card.querySelector(".qstatus").className = "qstatus done";
+    renderQState(qid);
     saveState(); updateStats();
     return;
   }
@@ -370,45 +380,69 @@ function findQ(qid){
   }
   return null;
 }
+// render the persisted/selected state of one question card
+function renderQState(qid){
+  const q = findQ(qid);
+  const card = document.getElementById(qid);
+  if(!q || !card) return;
+  const st = state[qid] = state[qid] || {};
+  const ok = st.sel && normSel(st.sel) === normSel(q.answer);
+  const statusEl = card.querySelector(".qstatus");
+  const yoursEl = card.querySelector(".ansline .yours");
+  const answerBox = card.querySelector(".qanswer");
+  if(st.sel){
+    st.done = true;
+    st.revealed = true;
+    card.classList.add(ok ? "graded-correct" : "graded-wrong");
+    card.classList.remove(ok ? "graded-wrong" : "graded-correct");
+    statusEl.textContent = ok ? "✓ 回答正确" : "✗ 回答错误";
+    statusEl.className = "qstatus " + (ok ? "ok" : "err");
+    yoursEl.innerHTML = `你的选择：<b>${esc(st.sel)}</b>`;
+    yoursEl.className = "yours " + (ok ? "ok" : "err");
+    answerBox.classList.add("show");
+  }else{
+    delete st.done; delete st.revealed;
+    card.classList.remove("graded-correct","graded-wrong");
+    statusEl.textContent = "未作答";
+    statusEl.className = "qstatus";
+    yoursEl.textContent = "";
+    yoursEl.className = "yours";
+    answerBox.classList.remove("show");
+  }
+  card.querySelectorAll(".opt").forEach(o=>{
+    const inSel = !!(st.sel && st.sel.indexOf(o.dataset.k)>=0);
+    const inAns = q.answer.indexOf(o.dataset.k)>=0;
+    o.classList.toggle("selected", inSel);
+    o.classList.toggle("revealed-correct", st.sel ? inAns : false);
+    o.classList.toggle("revealed-wrong", inSel && !inAns);
+  });
+}
 function gradeQuestion(qid, graded){
   const q = findQ(qid);
   const card = document.getElementById(qid);
   const st = state[qid] = state[qid] || {};
-  const answerBox = card.querySelector(".qanswer");
-  const statusEl = card.querySelector(".qstatus");
-  const yoursEl = card.querySelector(".ansline .yours");
-  const revealed = graded ? false : true; // reveal shows correct only
   if(graded && !st.sel){
-    alert("请先选择一个选项再提交。");
+    alert("请先选择选项再提交。");
     return;
   }
   if(graded){
-    st.done = true;
-    const ok = (st.sel||"").split("").sort().join("") === (q.answer||"").split("").sort().join("");
-    card.classList.add(ok?"graded-correct":"graded-wrong");
-    statusEl.textContent = ok ? "✓ 回答正确" : "✗ 回答错误";
-    statusEl.className = "qstatus " + (ok?"ok":"err");
-    yoursEl.innerHTML = `你的选择：<b>${st.sel}</b>`;
-    yoursEl.className = "yours " + (ok?"ok":"err");
-    card.querySelectorAll(".opt").forEach(o=>{
-      o.classList.remove("selected");
-      const inAns = q.answer.indexOf(o.dataset.k)>=0;
-      const inSel = (st.sel||"").indexOf(o.dataset.k)>=0;
-      if(inAns) o.classList.add("revealed-correct");
-      else if(inSel) o.classList.add("revealed-wrong");
-    });
+    renderQState(qid);
   }else{
     // reveal correct answer without grading
+    st.revealed = true;
+    const answerBox = card.querySelector(".qanswer");
+    const statusEl = card.querySelector(".qstatus");
+    const yoursEl = card.querySelector(".ansline .yours");
     if(st.sel) yoursEl.textContent = `你的选择：${st.sel}（未评分）`;
     else yoursEl.textContent = "";
     yoursEl.className = "yours";
     statusEl.textContent = st.sel ? "已选" : "未作答";
     statusEl.className = "qstatus " + (st.sel?"done":"");
+    answerBox.classList.add("show");
     card.querySelectorAll(".opt").forEach(o=>{
       if(q.answer.indexOf(o.dataset.k)>=0) o.classList.add("revealed-correct");
     });
   }
-  answerBox.classList.add("show");
   saveState(); updateStats();
 }
 
@@ -435,12 +469,16 @@ document.getElementById("btnHideAll").addEventListener("click", function(){
   document.querySelectorAll(".qcard").forEach(c=>{
     const qid = c.dataset.qid; const st = state[qid];
     const statusEl = c.querySelector(".qstatus");
-    if(st && st.sel){
-      statusEl.textContent = st.done ? "已评" : "已选";
-      statusEl.className = "qstatus done";
-      c.classList.remove("graded-correct","graded-wrong");
+    if(st){
+      st.revealed = false;
+      if(st.sel){
+        statusEl.textContent = st.done ? "已评" : "已选";
+        statusEl.className = "qstatus done";
+        c.classList.remove("graded-correct","graded-wrong");
+      }
     }
   });
+  saveState();
 });
 document.getElementById("btnReset").addEventListener("click", function(){
   if(!confirm("确定清空全部作答记录吗？此操作不可撤销。")) return;
